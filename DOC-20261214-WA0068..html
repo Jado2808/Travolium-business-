@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travolium Rwanda – Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --primary:#0d9488; --gold:#f59e0b; --bg:#0f172a; --card:#1e293b; --text:#f1f5f9;
+      --muted:#94a3b8; --border:#334155; --success:#10b981; --danger:#ef4444;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+    .sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:#020617;border-right:1px solid var(--border);padding:24px 16px;display:flex;flex-direction:column}
+    .brand{font-size:1.25rem;font-weight:800;background:linear-gradient(90deg,#5eead4,#fbbf24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:32px;padding-left:8px}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;color:var(--muted);cursor:pointer;font-weight:500;font-size:.92rem;margin-bottom:4px;border:none;background:transparent;width:100%;text-align:left;font-family:inherit}
+    .nav-item:hover{background:#1e293b;color:#e2e8f0}
+    .nav-item.active{background:var(--primary);color:#fff}
+    .main{margin-left:240px;padding:28px 32px;max-width:1100px}
+    .page-title{font-size:1.5rem;font-weight:700;margin-bottom:6px}
+    .page-sub{color:var(--muted);font-size:.9rem;margin-bottom:24px}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:28px}
+    .stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+    .stat-label{font-size:.8rem;color:var(--muted)}
+    .stat-value{font-size:1.5rem;font-weight:800;margin-top:4px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;margin-bottom:20px}
+    .card h3{font-size:1.05rem;font-weight:700;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+    table{width:100%;border-collapse:collapse;font-size:.88rem}
+    th{text-align:left;padding:10px 12px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);font-size:.78rem;text-transform:uppercase}
+    td{padding:12px;border-bottom:1px solid rgba(51,65,85,.5);vertical-align:middle}
+    .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.72rem;font-weight:600}
+    .badge-pending{background:#422006;color:#fbbf24}
+    .badge-active,.badge-approved{background:#064e3b;color:#34d399}
+    .badge-rejected{background:#450a0a;color:#f87171}
+    .btn{padding:7px 12px;border-radius:8px;border:none;font-size:.78rem;font-weight:600;cursor:pointer;font-family:inherit}
+    .btn-sm{padding:5px 10px;font-size:.75rem}
+    .btn-success{background:var(--success);color:#fff}
+    .btn-danger{background:var(--danger);color:#fff}
+    .btn-gold{background:var(--gold);color:#1c1917}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+    .btn-primary{background:var(--primary);color:#fff}
+    .form-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+    .form-group{flex:1;min-width:160px}
+    label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:5px;font-weight:500}
+    input,select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--border);background:#0f172a;color:var(--text);font-size:.9rem;font-family:inherit}
+    .hidden{display:none!important}
+    .login-wrap{max-width:380px;margin:100px auto;padding:0 16px}
+    .login-card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:32px 28px}
+    .login-card h1{font-size:1.4rem;font-weight:800;margin-bottom:6px;text-align:center}
+    .login-card p{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:24px}
+    .actions{display:flex;gap:6px;flex-wrap:wrap}
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+    .modal{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:24px;width:100%;max-width:420px}
+    .modal h3{margin-bottom:16px}
+    .empty{color:var(--muted);font-size:.9rem;text-align:center;padding:30px}
+    .loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:999;font-weight:600;color:#5eead4}
+    .loading-overlay.hidden{display:none}
+    @media(max-width:800px){.sidebar{width:100%;position:relative;flex-direction:row;flex-wrap:wrap;height:auto}.main{margin-left:0;padding:20px 16px}.nav-item{flex:1;min-width:110px;justify-content:center}}
+  </style>
+</head>
+<body>
+<div id="loading" class="loading-overlay hidden">Tegereza...</div>
+<div id="admin-login" class="login-wrap">
+  <div class="login-card">
+    <h1>Admin Panel</h1>
+    <p>Travolium Rwanda</p>
+    <div class="form-group" style="margin-bottom:14px"><label>Admin Password</label><input type="password" id="admin-pass" placeholder="Password" /></div>
+    <button class="btn btn-primary" style="width:100%;padding:12px;font-size:.95rem" onclick="adminLogin()">Login</button>
+    <p style="margin-top:16px;font-size:.8rem;color:var(--muted);text-align:center">Password: <strong>admin123</strong></p>
+  </div>
+</div>
+<div id="admin-app" class="hidden">
+  <aside class="sidebar">
+    <div class="brand">Travolium Admin</div>
+    <button class="nav-item active" data-page="overview" onclick="showPage('overview')">Overview</button>
+    <button class="nav-item" data-page="users" onclick="showPage('users')">Users</button>
+    <button class="nav-item" data-page="deposits" onclick="showPage('deposits')">Deposits</button>
+    <button class="nav-item" data-page="withdrawals" onclick="showPage('withdrawals')">Withdrawals</button>
+    <button class="nav-item" data-page="settings" onclick="showPage('settings')">Settings</button>
+    <button class="nav-item" style="margin-top:auto;color:#f87171" onclick="adminLogout()">Sohoka</button>
+  </aside>
+  <main class="main">
+    <div id="page-overview">
+      <div class="page-title">Overview</div>
+      <div class="page-sub">Ibisobanuro byihuse</div>
+      <div class="stats" id="stats-row"></div>
+      <div class="card"><h3>Pending Approvals</h3><div id="pending-list"></div></div>
+    </div>
+    <div id="page-users" class="hidden">
+      <div class="page-title">Users</div>
+      <div class="card">
+        <h3>Abakoresha <input type="text" id="user-search" placeholder="Shakisha..." style="width:180px;padding:7px 10px;font-size:.85rem" oninput="renderUsers()" /></h3>
+        <div style="overflow-x:auto"><table><thead><tr><th>Username</th><th>Amazina</th><th>Phone</th><th>Status</th><th>Balance</th><th>Pay Ref</th><th>Actions</th></tr></thead><tbody id="users-tbody"></tbody></table></div>
+      </div>
+    </div>
+    <div id="page-deposits" class="hidden">
+      <div class="page-title">Deposits</div>
+      <div class="card"><h3>Deposit Requests</h3>
+        <div style="overflow-x:auto"><table><thead><tr><th>User</th><th>Amount</th><th>Reference</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="deposits-tbody"></tbody></table></div>
+      </div>
+    </div>
+    <div id="page-withdrawals" class="hidden">
+      <div class="page-title">Withdrawals</div>
+      <div class="card"><h3>Withdraw Requests</h3>
+        <div style="overflow-x:auto"><table><thead><tr><th>User</th><th>Amount</th><th>Phone</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead><tbody id="withdrawals-tbody"></tbody></table></div>
+      </div>
+    </div>
+    <div id="page-settings" class="hidden">
+      <div class="page-title">Settings</div>
+      <div class="card">
+        <h3>System Settings</h3>
+        <div class="form-row">
+          <div class="form-group"><label>Code yo kwishyuraho</label><input type="text" id="set-paycode" /></div>
+          <div class="form-group"><label>Amafaranga yo kwishyura</label><input type="number" id="set-payamount" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Welcome Bonus</label><input type="number" id="set-bonus" /></div>
+          <div class="form-group"><label>Video Reward</label><input type="number" id="set-videoreward" /></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">Bika Settings</button>
+      </div>
+      <div class="card">
+        <h3>Ongeraho Balance</h3>
+        <div class="form-row">
+          <div class="form-group"><label>Username</label><input type="text" id="addbal-user" /></div>
+          <div class="form-group"><label>Amafaranga</label><input type="number" id="addbal-amount" /></div>
+        </div>
+        <button class="btn btn-gold" onclick="addBalanceManual()">Ongeraho</button>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="edit-modal" class="modal-bg hidden">
+  <div class="modal">
+    <h3>Hindura User</h3>
+    <input type="hidden" id="edit-username" />
+    <div class="form-group" style="margin-bottom:12px"><label>Amazina</label><input type="text" id="edit-fullname" /></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Phone</label><input type="text" id="edit-phone" /></div>
+    <div class="form-group" style="margin-bottom:12px"><label>Status</label>
+      <select id="edit-status"><option value="pending">Pending</option><option value="active">Active</option><option value="rejected">Rejected</option></select>
+    </div>
+    <div class="form-group" style="margin-bottom:16px"><label>Balance</label><input type="number" id="edit-balance" /></div>
+    <div class="actions"><button class="btn btn-primary" onclick="saveEditUser()">Bika</button><button class="btn btn-outline" onclick="closeEdit()">Funga</button></div>
+  </div>
+</div>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyC9AdZyIwQF1wgQ1PjaDf9fWHpEXEQG17w",
+  authDomain: "travolium-527b1.firebaseapp.com",
+  projectId: "travolium-527b1",
+  storageBucket: "travolium-527b1.firebasestorage.app",
+  messagingSenderId: "888334250107",
+  appId: "1:888334250107:web:72aacc0b4f41021b18f2de",
+  measurementId: "G-6CNV32S0LX"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const ADMIN_PASS = "admin123";
+
+function showLoading(v){ document.getElementById("loading").classList.toggle("hidden", !v); }
+
+async function getAllUsers(){
+  var snap = await db.collection("users").get();
+  return snap.docs.map(function(d){ return Object.assign({id:d.id}, d.data()); });
+}
+async function getSettings(){
+  var doc = await db.collection("settings").doc("main").get();
+  if(doc.exists) return doc.data();
+  var def = {payCode:"1456799",payAmount:4700,welcomeBonus:15000,videoReward:1000};
+  await db.collection("settings").doc("main").set(def);
+  return def;
+}
+async function updateUser(username, data){
+  await db.collection("users").doc(username.toLowerCase()).update(data);
+}
+
+function adminLogin(){
+  if(document.getElementById("admin-pass").value === ADMIN_PASS){
+    sessionStorage.setItem("rwf_admin","1");
+    document.getElementById("admin-login").classList.add("hidden");
+    document.getElementById("admin-app").classList.remove("hidden");
+    showPage("overview");
+  } else alert("Password si yo");
+}
+function adminLogout(){
+  sessionStorage.removeItem("rwf_admin");
+  document.getElementById("admin-app").classList.add("hidden");
+  document.getElementById("admin-login").classList.remove("hidden");
+}
+function showPage(name){
+  document.querySelectorAll(".nav-item").forEach(function(n){ n.classList.remove("active"); });
+  var btn = document.querySelector('.nav-item[data-page="'+name+'"]');
+  if(btn) btn.classList.add("active");
+  ["overview","users","deposits","withdrawals","settings"].forEach(function(p){
+    document.getElementById("page-"+p).classList.add("hidden");
+  });
+  document.getElementById("page-"+name).classList.remove("hidden");
+  if(name==="overview") renderOverview();
+  if(name==="users") renderUsers();
+  if(name==="deposits") renderDeposits();
+  if(name==="withdrawals") renderWithdrawals();
+  if(name==="settings") loadSettingsForm();
+}
+
+async function renderOverview(){
+  showLoading(true);
+  try{
+    var users = await getAllUsers();
+    var pending = users.filter(function(u){ return u.status==="pending"; }).length;
+    var active = users.filter(function(u){ return u.status==="active"; }).length;
+    var totalBal = users.reduce(function(s,u){ return s+(u.balance||0); },0);
+    var depP=0, wdP=0;
+    users.forEach(function(u){
+      (u.deposits||[]).forEach(function(d){ if(d.status==="pending") depP++; });
+      (u.withdrawals||[]).forEach(function(w){ if(w.status==="pending") wdP++; });
+    });
+    document.getElementById("stats-row").innerHTML =
+      '<div class="stat-card"><div class="stat-label">Users</div><div class="stat-value">'+users.length+'</div></div>'+
+      '<div class="stat-card"><div class="stat-label">Pending</div><div class="stat-value" style="color:#fbbf24">'+pending+'</div></div>'+
+      '<div class="stat-card"><div class="stat-label">Active</div><div class="stat-value" style="color:#34d399">'+active+'</div></div>'+
+      '<div class="stat-card"><div class="stat-label">Total Balance</div><div class="stat-value">'+totalBal.toLocaleString()+'</div></div>'+
+      '<div class="stat-card"><div class="stat-label">Dep Pending</div><div class="stat-value">'+depP+'</div></div>'+
+      '<div class="stat-card"><div class="stat-label">WD Pending</div><div class="stat-value">'+wdP+'</div></div>';
+    var pendingUsers = users.filter(function(u){ return u.status==="pending"; });
+    var list = document.getElementById("pending-list");
+    if(!pendingUsers.length){ list.innerHTML='<div class="empty">Nta pending</div>'; return; }
+    list.innerHTML = '<table><thead><tr><th>Username</th><th>Amazina</th><th>Phone</th><th>Pay Ref</th><th>Actions</th></tr></thead><tbody>'+
+      pendingUsers.map(function(u){
+        return '<tr><td>'+u.username+'</td><td>'+u.fullname+'</td><td>'+u.phone+'</td><td>'+(u.paymentRef||"—")+'</td>'+
+          '<td class="actions"><button class="btn btn-sm btn-success" onclick="approveUser(\''+u.username+'\')">Approve</button> '+
+          '<button class="btn btn-sm btn-danger" onclick="rejectUser(\''+u.username+'\')">Reject</button></td></tr>';
+      }).join("")+'</tbody></table>';
+  }catch(e){ alert("Ikosa: "+e.message); }
+  finally{ showLoading(false); }
+}
+
+async function renderUsers(){
+  showLoading(true);
+  try{
+    var q = (document.getElementById("user-search")&&document.getElementById("user-search").value||"").toLowerCase();
+    var users = await getAllUsers();
+    if(q) users = users.filter(function(u){
+      return (u.username||"").toLowerCase().indexOf(q)>=0 || (u.fullname||"").toLowerCase().indexOf(q)>=0 || (u.phone||"").indexOf(q)>=0;
+    });
+    var tbody = document.getElementById("users-tbody");
+    if(!users.length){ tbody.innerHTML='<tr><td colspan="7" class="empty">Nta user</td></tr>'; return; }
+    tbody.innerHTML = users.map(function(u){
+      return '<tr><td><strong>'+u.username+'</strong></td><td>'+(u.fullname||"")+'</td><td>'+(u.phone||"")+'</td>'+
+        '<td><span class="badge badge-'+u.status+'">'+u.status+'</span></td>'+
+        '<td>'+(u.balance||0).toLocaleString()+' RWF</td><td>'+(u.paymentRef||"—")+'</td>'+
+        '<td class="actions"><button class="btn btn-sm btn-outline" onclick="openEdit(\''+u.username+'\')">Edit</button> '+
+        (u.status==="pending"?'<button class="btn btn-sm btn-success" onclick="approveUser(\''+u.username+'\')">Approve</button> ':"")+
+        '<button class="btn btn-sm btn-danger" onclick="deleteUser(\''+u.username+'\')">Delete</button></td></tr>';
+    }).join("");
+  }catch(e){ alert("Ikosa: "+e.message); }
+  finally{ showLoading(false); }
+}
+
+async function approveUser(username){
+  showLoading(true);
+  try{ await updateUser(username,{status:"active"}); alert(username+" yemejwe"); renderOverview(); renderUsers(); }
+  catch(e){ alert(e.message); } finally{ showLoading(false); }
+}
+async function rejectUser(username){
+  if(!confirm("Kwanga "+username+"?")) return;
+  showLoading(true);
+  try{ await updateUser(username,{status:"rejected"}); renderOverview(); renderUsers(); }
+  catch(e){ alert(e.message); } finally{ showLoading(false); }
+}
+async function deleteUser(username){
+  if(!confirm("Siba "+username+"?")) return;
+  showLoading(true);
+  try{ await db.collection("users").doc(username.toLowerCase()).delete(); renderUsers(); renderOverview(); }
+  catch(e){ alert(e.message); } finally{ showLoading(false); }
+}
+
+async function openEdit(username){
+  showLoading(true);
+  try{
+    var doc = await db.collection("users").doc(username.toLowerCase()).get();
+    if(!doc.exists) return;
+    var u = doc.data();
+    document.getElementById("edit-username").value = username;
+    document.getElementById("edit-fullname").value = u.fullname||"";
+    document.getElementById("edit-phone").value = u.phone||"";
+    document.getElementById("edit-status").value = u.status||"pending";
+    document.getElementById("edit-balance").value = u.balance||0;
+    document.getElementById("edit-modal").classList.remove("hidden");
+  }catch(e){ alert(e.message); } finally{ showLoading(false); }
+}
+function closeEdit(){ document.getElementById("edit-modal").classList.add("hidden"); }
+async function saveEditUser(){
+  var username = document.getElementById("edit-username").value;
+  showLoading(true);
+  try{
+    await updateUser(username,{
+      fullname: document.getElementById("edit-fullname").value.trim(),
+      phone: document.getElementById("edit-phone").value.trim(),
+      status: document.getElementById("edit-status").value,
+      balance: parseInt(document.getElementById("edit-balance").value,10)||0
+    });
+    closeEdit(); renderUsers(); renderOverview(); alert("Byahinduwe");
+  }catch(e){ alert(e.message); } finally{ showLoading(false); }
+}
+
+async function renderDeposits(){
+  showLoading(true);
+  try{
+    var users = await getAllUsers();
+    var rows = [];
+    users.forEach(function(u){ (u.deposits||[]).forEach(function(d){ rows.push(Object.assign({},d,{username:u.username})); }); });
+    rows.sort(function(a,b){ return new Date(b.at)-new Date(a.at); });
+    var tbody = document.getElementById("deposits-tbody");
+    if(!rows.length){ tbody.innerHTML='<tr><td colspan="6" class="empty">Nta deposit</td></tr>'; return; }
+    tbody.innerHTML = rows.map(function(d){
+      return '<tr><td>'+d.username+'</td><td><strong>'+d.amount.toLocaleString()+' RWF</strong></td><td>'+(d.ref||"—")+'</td>'+
+        '<td>'+new Date(d.at).toLocaleString()+'</td><td><span class="badge badge-'+(d.status==="approved"?"approved":d.status)+'">'+d.status+'</span></td>'+
+        '<td clas

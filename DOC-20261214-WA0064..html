@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RWF Tasks – Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --primary: #0d9488; --primary-dark: #0f766e; --gold: #f59e0b;
+      --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8;
+      --border: #334155; --success: #10b981; --danger: #ef4444; --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0; width: 240px;
+      background: #020617; border-right: 1px solid var(--border);
+      padding: 24px 16px; display: flex; flex-direction: column;
+    }
+    .sidebar .brand {
+      font-size: 1.25rem; font-weight: 800;
+      background: linear-gradient(90deg, #5eead4, #fbbf24);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 32px; padding-left: 8px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 12px 14px;
+      border-radius: 10px; color: var(--muted); cursor: pointer; font-weight: 500;
+      font-size: 0.92rem; margin-bottom: 4px; border: none; background: transparent;
+      width: 100%; text-align: left; font-family: inherit;
+    }
+    .nav-item:hover { background: #1e293b; color: #e2e8f0; }
+    .nav-item.active { background: var(--primary); color: white; }
+    .main { margin-left: 240px; padding: 28px 32px; max-width: 1100px; }
+    .page-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 6px; }
+    .page-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+    .stat-label { font-size: 0.8rem; color: var(--muted); }
+    .stat-value { font-size: 1.6rem; font-weight: 800; margin-top: 4px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 20px; }
+    .card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th { text-align: left; padding: 10px 12px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.3px; }
+    td { padding: 12px; border-bottom: 1px solid rgba(51,65,85,0.5); vertical-align: middle; }
+    tr:hover td { background: rgba(15,23,42,0.4); }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+    .badge-pending { background: #422006; color: #fbbf24; }
+    .badge-active { background: #064e3b; color: #34d399; }
+    .badge-rejected { background: #450a0a; color: #f87171; }
+    .badge-approved { background: #064e3b; color: #34d399; }
+    .btn { padding: 7px 12px; border-radius: 8px; border: none; font-size: 0.78rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: opacity 0.15s; }
+    .btn:hover { opacity: 0.9; }
+    .btn-sm { padding: 5px 10px; font-size: 0.75rem; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-gold { background: var(--gold); color: #1c1917; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-primary { background: var(--primary); color: white; }
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .form-group { flex: 1; min-width: 160px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+      background: #0f172a; color: var(--text); font-size: 0.9rem; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .hidden { display: none !important; }
+    .login-wrap { max-width: 380px; margin: 100px auto; padding: 0 16px; }
+    .login-card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 32px 28px; }
+    .login-card h1 { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; text-align: center; }
+    .login-card p { text-align: center; color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: 100%; max-width: 420px; }
+    .modal h3 { margin-bottom: 16px; }
+    .empty { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 30px; }
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999; font-weight: 600; color: #5eead4;
+    }
+    .loading-overlay.hidden { display: none; }
+    @media (max-width: 800px) {
+      .sidebar { width: 100%; position: relative; flex-direction: row; flex-wrap: wrap; height: auto; }
+      .main { margin-left: 0; padding: 20px 16px; }
+      .nav-item { flex: 1; min-width: 120px; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loading" class="loading-overlay hidden">Tegereza...</div>
+
+  <div id="admin-login" class="login-wrap">
+    <div class="login-card">
+      <h1>Admin Panel</h1>
+      <p>RWF Tasks – Control Center</p>
+      <div class="form-group" style="margin-bottom:14px;">
+        <label>Admin Password</label>
+        <input type="password" id="admin-pass" placeholder="Password" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;padding:12px;font-size:0.95rem;" onclick="adminLogin()">Login</button>
+      <p style="margin-top:16px;font-size:0.8rem;color:var(--muted);text-align:center;">
+        Default password: <strong>admin123</strong>
+      </p>
+    </div>
+  </div>
+
+  <div id="admin-app" class="hidden">
+    <aside class="sidebar">
+      <div class="brand">RWF Admin</div>
+      <button class="nav-item active" data-page="overview" onclick="showPage('overview')">Overview</button>
+      <button class="nav-item" data-page="users" onclick="showPage('users')">Users</button>
+      <button class="nav-item" data-page="deposits" onclick="showPage('deposits')">Deposits</button>
+      <button class="nav-item" data-page="withdrawals" onclick="showPage('withdrawals')">Withdrawals</button>
+      <button class="nav-item" data-page="settings" onclick="showPage('settings')">Settings</button>
+      <button class="nav-item" style="margin-top:auto;color:#f87171;" onclick="adminLogout()">Sohoka</button>
+    </aside>
+
+    <main class="main">
+      <div id="page-overview">
+        <div class="page-title">Overview</div>
+        <div class="page-sub">Ibisobanuro byihuse bya system</div>
+        <div class="stats" id="stats-row"></div>
+        <div class="card">
+          <h3>Pending Approvals</h3>
+          <div id="pending-list"></div>
+        </div>
+      </div>
+
+      <div id="page-users" class="hidden">
+        <div class="page-title">Users</div>
+        <div class="page-sub">Gucunga abakoresha bose</div>
+        <div class="card">
+          <h3>
+            Abakoresha
+            <input type="text" id="user-search" placeholder="Shakisha..." style="width:200px;padding:7px 10px;font-size:0.85rem;" oninput="renderUsers()" />
+          </h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th><th>Amazina</th><th>Phone</th><th>Status</th><th>Balance</th><th>Payment Ref</th><th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-deposits" class="hidden">
+        <div class="page-title">Deposits</div>
+        <div class="page-sub">Amafaranga yashyizweho</div>
+        <div class="card">
+          <h3>Deposit Requests</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>User</th><th>Amount</th><th>Reference</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="deposits-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-withdrawals" class="hidden">
+        <div class="page-title">Withdrawals</div>
+        <div class="page-sub">Amafaranga asabwe gukurwaho</div>
+        <div class="card">
+          <h3>Withdraw Requests</h3>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>User</th><th>Amount</th><th>Phone</th><th>Date</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="withdrawals-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="page-settings" class="hidden">
+        <div class="page-title">Settings</div>
+        <div class="page-sub">Hindura code, bonus n’ibindi</div>
+        <div class="card">
+          <h3>System Settings</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Code yo kwishyuraho</label>
+              <input type="text" id="set-paycode" />
+            </div>
+            <div class="form-group">
+              <label>Amafaranga yo kwishyura (RWF)</label>
+              <input type="number" id="set-payamount" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Welcome Bonus (RWF)</label>
+              <input type="number" id="set-bonus" />
+            </div>
+            <div class="form-group">
+              <label>Video Reward (RWF)</label>
+              <input type="number" id="set-videoreward" />
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveSettings()">Bika Settings</button>
+        </div>
+        <div class="card">
+          <h3>Ongeraho Balance kuri User</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Username</label>
+              <input type="text" id="addbal-user" placeholder="username" />
+            </div>
+            <div class="form-group">
+              <label>Amafaranga</label>
+              <input type="number" id="addbal-amount" placeholder="5000" />
+            </div>
+          </div>
+          <button class="btn btn-gold" onclick="addBalanceManual()">Ongeraho</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="edit-modal" class="modal-bg hidden">
+    <div class="modal">
+      <h3>Hindura User</h3>
+      <input type="hidden" id="edit-username" />
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Amazina</label>
+        <input type="text" id="edit-fullname" />
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Phone</label>
+        <input type="text" id="edit-phone" />
+      </div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label>Status</label>
+        <select id="edit-status">
+          <option value="pending">Pending</option>
+          <option value="active">Active</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:16px;">
+        <label>Balance (RWF)</label>
+        <input type="number" id="edit-balance" />
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="saveEditUser()">Bika</button>
+        <button class="btn btn-outline" onclick="closeEdit()">Funga</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================
+    // FIREBASE CONFIG – Hindura izi values n'izawe (same as index)
+    // =====================================================
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const ADMIN_PASS = "admin123";
+
+    function showLoading(show) {
+      document.getElementById("loading").classList.toggle("hidden", !show);
+    }
+
+    async function getAllUsers() {
+      const snap = await db.collection("users").get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+
+    async function getSettings() {
+      const doc = await db.collection("settings").doc("main").get();
+      if (doc.exists) return doc.data();
+      const defaults = { payCode: "1456799", payAmount: 4700, welcomeBonus: 15000, videoReward: 1000 };
+      await db.collection("settings").doc("main").set(defaults);
+      return defaults;
+    }
+
+    async function updateUser(username, data) {
+      await db.collection("users").doc(username.toLowerCase()).update({
+        ...data,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+
+    function adminLogin() {
+      const pass = document.getElementById("admin-pass").value;
+      if (pass === ADMIN_PASS) {
+        sessionStorage.setItem("rwf_admin", "1");
+        document.getElementById("admin-login").classList.add("hidden");
+        document.getElementById("admin-app").classList.remove("hidden");
+        showPage("overview");
+      } else {
+        alert("Password si yo");
+      }
+    }
+
+    function adminLogout() {
+      sessionStorage.removeItem("rwf_admin");
+      document.getElementById("admin-app").classList.add("hidden");
+      document.getElementById("admin-login").classList.remove("hidden");
+      document.getElementById("admin-pass").value = "";
+    }
+
+    function showPage(name) {
+      document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+      const btn = document.querySelector(".nav-item[data-page=\"" + name + "\"]");
+      if (btn) btn.classList.add("active");
+      ["overview","users","deposits","withdrawals","settings"].forEach(p => {
+        document.getElementById("page-" + p).classList.add("hidden");
+      });
+      document.getElementById("page-" + name).classList.remove("hidden");
+      if (name === "overview") renderOverview();
+      if (name === "users") renderUsers();
+      if (name === "deposits") renderDeposits();
+      if (name === "withdrawals") renderWithdrawals();
+      if (name === "settings") loadSettingsForm();
+    }
+
+    async function renderOverview() {
+      showLoading(true);
+      try {
+        const users = await getAllUsers();
+        const pending = users.filter(u => u.status === "pending").length;
+        const active = users.filter(u => u.status === "active").length;
+        const totalBal = users.reduce((s, u) => s + (u.balance || 0), 0);
+        let depPending = 0, wdPending = 0;
+        users.forEach(u => {
+          (u.deposits || []).forEach(d => { if (d.status === "pending") depPending++; });
+          (u.withdrawals || []).forEach(w => { if (w.status === "pending") wdPending++; });
+        });
+
+        document.getElementById("stats-row").innerHTML =
+          "<div class=\"stat-card\"><div class=\"stat-label\">Users Bose</div><div class=\"stat-value\">" + users.length + "</div></div>" +
+          "<div class=\"stat-card\"><div class=\"stat-label\">Pending</div><div class=\"stat-value\" style=\"color:#fbbf24\">" + pending + "</div></div>" +
+          "<div class=\"stat-card\"><div class=\"stat-label\">Active</div><div class=\"stat-value\" style=\"color:#34d399\">" + active + "</div></div>" +
+          "<div class=\"stat-card\"><div class=\"stat-label\">Total Balance</div><div class=\"stat-value\">" + totalBal.toLocaleString() + "</div></div>" +
+          "<div class=\"stat-card\"><div class=\"stat-label\">Deposit Pending</div><div class=\"stat-value\">" + depPending + "</div></div>" +
+          "<div class=\"stat-card\"><div class=\"stat-label\">Withdraw Pending</div><div class=\"stat-value\">" + wdPending + "</div></div>";
+
+        const pendingUsers = users.filter(u => u.status === "pending");
+        const list = document.getElementById("pending-list");
+        if (!pendingUsers.length) {
+          list.innerHTML = "<div class=\"empty\">Nta user utegereje approval</div>";
+          return;
+        }
+        list.innerHTML = "<table><thead><tr><th>Username</th><th>Amazina</th><th>Phone</th><th>Payment Ref</th><th>Actions</th></tr></thead><tbody>" +
+          pendingUsers.map(u =>
+            "<tr><td>" + u.username + "</td><td>" + u.fullname + "</td><td>" + u.phone + "</td><td>" + (u.paymentRef || "—") + "</td>" +
+            "<td class=\"actions\">" +
+            "<button class=\"btn btn-sm btn-success\" onclick=\"approveUser('" + u.username + "')\">Approve</button> " +
+            "<button class=\"btn btn-sm btn-danger\" onclick=\"rejectUser('" + u.username + "')\">Reject</button>" +
+            "</td></tr>"
+          ).join("") + "</tbody></table>";
+      } catch (err) {
+        console.error(err);
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function renderUsers() {
+      showLoading(true);
+      try {
+        const q = (document.getElementById("user-search") && document.getElementById("user-search").value || "").toLowerCase();
+        let users = await getAllUsers();
+        if (q) users = users.filter(u =>
+          (u.username || "").toLowerCase().includes(q) ||
+          (u.fullname || "").toLowerCase().includes(q) ||
+          (u.phone || "").includes(q)
+        );
+        const tbody = document.getElementById("users-tbody");
+        if (!users.length) {
+          tbody.innerHTML = "<tr><td colspan=\"7\" class=\"empty\">Nta user</td></tr>";
+          return;
+        }
+        tbody.innerHTML = users.map(u =>
+          "<tr>" +
+          "<td><strong>" + u.username + "</strong></td>" +
+          "<td>" + (u.fullname || "") + "</td>" +
+          "<td>" + (u.phone || "") + "</td>" +
+          "<td><span class=\"badge badge-" + u.status + "\">" + u.status + "</span></td>" +
+          "<td>" + (u.balance || 0).toLocaleString() + " RWF</td>" +
+          "<td>" + (u.paymentRef || "—") + "</td>" +
+          "<td class=\"actions\">" +
+          "<button class=\"btn btn-sm btn-outline\" onclick=\"openEdit('" + u.username + "')\">Edit</button> " +
+          (u.status === "pending" ? "<button class=\"btn btn-sm btn-success\" onclick=\"approveUser('" + u.username + "')\">Approve</button> " : "") +
+          "<button class=\"btn btn-sm btn-danger\" onclick=\"deleteUser('" + u.username + "')\">Delete</button>" +
+          "</td></tr>"
+        ).join("");
+      } catch (err) {
+        console.error(err);
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function approveUser(username) {
+      showLoading(true);
+      try {
+        await updateUser(username, { status: "active" });
+        alert(username + " yemejwe (Active). Welcome bonus izahabwa iyo yinjiye.");
+        renderOverview();
+        renderUsers();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function rejectUser(username) {
+      if (!confirm("Uzi neza ko ushaka kwanga " + username + "?")) return;
+      showLoading(true);
+      try {
+        await updateUser(username, { status: "rejected" });
+        renderOverview();
+        renderUsers();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function deleteUser(username) {
+      if (!confirm("Uzi neza ko ushaka gusiba " + username + "? Ibi ntibisubizwa.")) return;
+      showLoading(true);
+      try {
+        await db.collection("users").doc(username.toLowerCase()).delete();
+        renderUsers();
+        renderOverview();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function openEdit(username) {
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) return;
+        const u = doc.data();
+        document.getElementById("edit-username").value = username;
+        document.getElementById("edit-fullname").value = u.fullname || "";
+        document.getElementById("edit-phone").value = u.phone || "";
+        document.getElementById("edit-status").value = u.status || "pending";
+        document.getElementById("edit-balance").value = u.balance || 0;
+        document.getElementById("edit-modal").classList.remove("hidden");
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    function closeEdit() {
+      document.getElementById("edit-modal").classList.add("hidden");
+    }
+
+    async function saveEditUser() {
+      const username = document.getElementById("edit-username").value;
+      showLoading(true);
+      try {
+        await updateUser(username, {
+          fullname: document.getElementById("edit-fullname").value.trim(),
+          phone: document.getElementById("edit-phone").value.trim(),
+          status: document.getElementById("edit-status").value,
+          balance: parseInt(document.getElementById("edit-balance").value, 10) || 0
+        });
+        closeEdit();
+        renderUsers();
+        renderOverview();
+        alert("Byahinduwe neza");
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function renderDeposits() {
+      showLoading(true);
+      try {
+        const users = await getAllUsers();
+        const rows = [];
+        users.forEach(u => {
+          (u.deposits || []).forEach(d => {
+            rows.push(Object.assign({}, d, { username: u.username }));
+          });
+        });
+        rows.sort((a, b) => new Date(b.at) - new Date(a.at));
+        const tbody = document.getElementById("deposits-tbody");
+        if (!rows.length) {
+          tbody.innerHTML = "<tr><td colspan=\"6\" class=\"empty\">Nta deposit</td></tr>";
+          return;
+        }
+        tbody.innerHTML = rows.map(d =>
+          "<tr>" +
+          "<td>" + d.username + "</td>" +
+          "<td><strong>" + d.amount.toLocaleString() + " RWF</strong></td>" +
+          "<td>" + (d.ref || "—") + "</td>" +
+          "<td>" + new Date(d.at).toLocaleString() + "</td>" +
+          "<td><span class=\"badge badge-" + (d.status === "approved" ? "approved" : d.status) + "\">" + d.status + "</span></td>" +
+          "<td class=\"actions\">" +
+          (d.status === "pending"
+            ? "<button class=\"btn btn-sm btn-success\" onclick=\"approveDeposit('" + d.username + "', " + d.id + ")\">Approve</button> " +
+              "<button class=\"btn btn-sm btn-danger\" onclick=\"rejectDeposit('" + d.username + "', " + d.id + ")\">Reject</button>"
+            : "—") +
+          "</td></tr>"
+        ).join("");
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function approveDeposit(username, id) {
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) return;
+        const user = doc.data();
+        const deposits = user.deposits || [];
+        const dep = deposits.find(d => d.id === id);
+        if (!dep || dep.status !== "pending") return;
+        dep.status = "approved";
+        const newBal = (user.balance || 0) + dep.amount;
+        const hist = user.history || [];
+        hist.unshift({ type: "deposit", amount: dep.amount, note: "Deposit approved – " + (dep.ref || ""), at: new Date().toISOString() });
+        await updateUser(username, { deposits: deposits, balance: newBal, history: hist });
+        alert("Deposit yemejwe +" + dep.amount + " RWF");
+        renderDeposits();
+        renderOverview();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function rejectDeposit(username, id) {
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) return;
+        const user = doc.data();
+        const deposits = user.deposits || [];
+        const dep = deposits.find(d => d.id === id);
+        if (!dep) return;
+        dep.status = "rejected";
+        await updateUser(username, { deposits: deposits });
+        renderDeposits();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function renderWithdrawals() {
+      showLoading(true);
+      try {
+        const users = await getAllUsers();
+        const rows = [];
+        users.forEach(u => {
+          (u.withdrawals || []).forEach(w => {
+            rows.push(Object.assign({}, w, { username: u.username }));
+          });
+        });
+        rows.sort((a, b) => new Date(b.at) - new Date(a.at));
+        const tbody = document.getElementById("withdrawals-tbody");
+        if (!rows.length) {
+          tbody.innerHTML = "<tr><td colspan=\"6\" class=\"empty\">Nta withdraw</td></tr>";
+          return;
+        }
+        tbody.innerHTML = rows.map(w =>
+          "<tr>" +
+          "<td>" + w.username + "</td>" +
+          "<td><strong>" + w.amount.toLocaleString() + " RWF</strong></td>" +
+          "<td>" + w.phone + "</td>" +
+          "<td>" + new Date(w.at).toLocaleString() + "</td>" +
+          "<td><span class=\"badge badge-" + (w.status === "approved" ? "approved" : w.status) + "\">" + w.status + "</span></td>" +
+          "<td class=\"actions\">" +
+          (w.status === "pending"
+            ? "<button class=\"btn btn-sm btn-success\" onclick=\"approveWithdraw('" + w.username + "', " + w.id + ")\">Approve</button> " +
+              "<button class=\"btn btn-sm btn-danger\" onclick=\"rejectWithdraw('" + w.username + "', " + w.id + ")\">Reject</button>"
+            : "—") +
+          "</td></tr>"
+        ).join("");
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function approveWithdraw(username, id) {
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) return;
+        const user = doc.data();
+        const withdrawals = user.withdrawals || [];
+        const wd = withdrawals.find(w => w.id === id);
+        if (!wd || wd.status !== "pending") return;
+        if ((user.balance || 0) < wd.amount) {
+          alert("User nta balance ihagije!");
+          return;
+        }
+        wd.status = "approved";
+        const newBal = (user.balance || 0) - wd.amount;
+        const hist = user.history || [];
+        hist.unshift({ type: "withdraw", amount: wd.amount, note: "Withdraw approved – " + wd.phone, at: new Date().toISOString() });
+        await updateUser(username, { withdrawals: withdrawals, balance: newBal, history: hist });
+        alert("Withdraw yemejwe. Ohereza " + wd.amount + " RWF kuri " + wd.phone);
+        renderWithdrawals();
+        renderOverview();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function rejectWithdraw(username, id) {
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) return;
+        const user = doc.data();
+        const withdrawals = user.withdrawals || [];
+        const wd = withdrawals.find(w => w.id === id);
+        if (!wd) return;
+        wd.status = "rejected";
+        await updateUser(username, { withdrawals: withdrawals });
+        renderWithdrawals();
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function loadSettingsForm() {
+      showLoading(true);
+      try {
+        const s = await getSettings();
+        document.getElementById("set-paycode").value = s.payCode;
+        document.getElementById("set-payamount").value = s.payAmount;
+        document.getElementById("set-bonus").value = s.welcomeBonus;
+        document.getElementById("set-videoreward").value = s.videoReward;
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function saveSettings() {
+      showLoading(true);
+      try {
+        const s = {
+          payCode: document.getElementById("set-paycode").value.trim() || "1456799",
+          payAmount: parseInt(document.getElementById("set-payamount").value, 10) || 4700,
+          welcomeBonus: parseInt(document.getElementById("set-bonus").value, 10) || 15000,
+          videoReward: parseInt(document.getElementById("set-videoreward").value, 10) || 1000
+        };
+        await db.collection("settings").doc("main").set(s);
+        alert("Settings zabitswe neza! Code nshya izagaragara ku users.");
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    async function addBalanceManual() {
+      const username = document.getElementById("addbal-user").value.trim();
+      const amount = parseInt(document.getElementById("addbal-amount").value, 10);
+      if (!username || !amount) { alert("Uzuza username n’amafaranga"); return; }
+      showLoading(true);
+      try {
+        const doc = await db.collection("users").doc(username.toLowerCase()).get();
+        if (!doc.exists) { alert("User ntabwo aboneka"); return; }
+        const user = doc.data();
+        const newBal = (user.balance || 0) + amount;
+        const hist = user.history || [];
+        hist.unshift({ type: "admin_add", amount: amount, note: "Admin added balance", at: new Date().toISOString() });
+        await updateUser(username, { balance: newBal, history: hist });
+        alert("+" + amount + " RWF byongerewe kuri " + username);
+        document.getElementById("addbal-user").value = "";
+        document.getElementById("addbal-amount").value = "";
+      } catch (err) {
+        alert("Ikosa: " + err.message);
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    if (sessionStorage.getItem("rwf_admin") === "1") {
+      document.getElementById("admin-login").classList.add("hidden");
+      document.getElementById("admin-app").classList.remove("hidden");
+      showPage("overview");
+    }
+  </script>
+</body>
+</html>
